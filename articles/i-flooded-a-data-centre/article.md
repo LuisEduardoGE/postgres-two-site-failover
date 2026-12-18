@@ -28,10 +28,11 @@ The surviving server was healthy. It had every row. It would not take a single w
 ## Two sites, three votes
 
 The lab runs Postgres 17 with [Patroni](https://patroni.github.io/latest/), which does the automatic failover. Patroni
-doesn't decide alone. It keeps a lock in etcd, a small store spread over three nodes, and only the server holding that
-lock may be the primary. etcd accepts a change only when more than half of its nodes agree.
+doesn't decide alone. It keeps a lock in etcd, a small store spread over three nodes. Only the server holding that lock
+may be the primary, and the lock expires after 30 seconds unless its holder renews it.
 
-Three nodes, so two must agree. With two buildings, one of them has to hold two:
+etcd accepts a change only when more than half of its nodes agree, so each etcd node is one vote. Three votes, so two
+must agree. With two buildings, one of them has to hold two:
 
 - **Site 1:** the primary, and 2 votes.
 - **Site 2:** the replica, and 1 vote.
@@ -45,10 +46,10 @@ on each side, losing a building leaves 2 of 4, and more than half of 4 is 3.
 
 ## Safe and up are two different promises
 
-I had turned synchronous replication on. A commit waits until the other site has the row too, so the flood lost nothing
-that had been confirmed. On a slide, that's "zero data loss", and it was true.
+I had turned synchronous replication on. While the replica is healthy, a commit waits until the other site has the row
+too, so the flood lost nothing that had been confirmed. On paper, that's "zero data loss", and it was true.
 
-The database was also down, and it would have stayed down until somebody stepped in. Zero data loss says what you still
+The database was also down, and it would have stayed down until a vote came back or somebody stepped in. Zero data loss says what you still
 have after the flood. It doesn't say who is allowed to use it.
 
 ## Why refusing is the right answer
@@ -59,16 +60,20 @@ Because it can't see that. It sees silence, and a flooded building and a cut cab
 I moved the primary to site 2, cut the link between the sites and left every server running:
 
 ```text
-pg2 stopped taking writes after 20 s.
+pg2 stepped down after 20 s.
+INSERT sent to pg2 right after the cut: never confirmed.
 pg1 took over after 35 s.
 pg2 came back read-only after 57 s.
 ```
 
-Nothing in site 2 was broken, and its primary stepped down anyway. It was right to: 15 seconds later, site 1 had its own
-primary. If site 2 had guessed "they must be dead" and carried on, there would have been two primaries taking different
-payments, and no clean way to merge them.
+Nothing in site 2 was broken. Its writes hung from the first second, because each one was waiting for the copy in
+site 1, and then its primary stepped down.
 
-![Timeline after the link is cut with the primary in site 2. At 0 seconds the link is cut and every server keeps running. At 20 seconds pg2 in site 2 stops taking writes because it sees 1 vote of 3. At 35 seconds pg1 in site 1 takes over with 2 votes of 3. At 57 seconds pg2 is back as a read-only server](link-cut.png)
+It was right to: 15 seconds later, site 1 had its own primary. If site 2 had guessed "they must be dead", stopped
+waiting for site 1 and carried on, there would have been two primaries accepting different rows, and no clean way to
+merge them.
+
+![Timeline after the link is cut with the primary in site 2. At 0 seconds the link is cut and every server keeps running. Writes on pg2 hang at once. At 20 seconds pg2 steps down because it sees 1 vote of 3. At 35 seconds pg1 in site 1 takes over with 2 votes of 3. At 57 seconds pg2 is back as a read-only server](link-cut.png)
 
 ## The fix is one vote in another place
 
@@ -112,8 +117,8 @@ least three sites. What I wanted was to see it happen, on a machine I could brea
 The first time I ran the three-site version, the replica refused there too.
 
 The vote wasn't the problem. I was flooding too early. Postgres reported the replica as in sync, and my script killed
-site 1 half a second later. Patroni promotes a replica only if its own record in etcd says that replica is safe, and it
-wrote that record about two seconds after Postgres did. Until then it was right to refuse, in any layout.
+site 1 within a second. Patroni promotes a replica only if its own record in etcd says that replica is safe, and it
+wrote that record about two seconds after Postgres did in my logs. Until then it was right to refuse, in any layout.
 
 The two-site test would have passed either way. "The replica didn't take over" is also what a broken lab looks like. Two
 checks now keep it honest:
@@ -140,7 +145,9 @@ while time.monotonic() - flooded < HOLD_SECONDS:
 5. **Has anyone tried it?** Switch a site off on purpose, before the weather does.
 
 The lab has limits. Everything runs on one laptop, so it says nothing about distance or speed, and it doesn't cover how
-your applications find the new primary.
+your applications find the new primary. After the failover there is only one copy of the data until site 1 comes back.
+And stepping down only works while Patroni itself is running: for the case where it freezes, its documentation
+recommends [a watchdog](https://patroni.github.io/latest/watchdog.html).
 
 You can run the flood yourself with Docker and Python:
 [postgres-two-site-failover](https://github.com/LuisEduardoGE/postgres-two-site-failover).

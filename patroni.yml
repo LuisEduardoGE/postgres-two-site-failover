@@ -17,7 +17,7 @@ bootstrap:
     ttl: 30
     loop_wait: 10
     retry_timeout: 10
-    # A commit waits until the other site has it too.
+    # While the replica is healthy, a commit waits until it has the row too.
     synchronous_mode: true
     postgresql:
       use_pg_rewind: true

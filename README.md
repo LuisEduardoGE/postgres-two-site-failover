@@ -63,7 +63,8 @@ INSERT on pg2:
 Two sites, primary in site 2, link between the sites cut:
 
 ```text
-pg2 stopped taking writes after 20 s.
+pg2 stepped down after 20 s.
+INSERT sent to pg2 right after the cut: never confirmed.
 pg1 took over after 35 s.
 pg2 came back read-only after 57 s.
 ```
@@ -73,10 +74,14 @@ pg2 came back read-only after 57 s.
 ```bash
 python lab.py up two-sites
 python lab.py status two-sites
-python lab.py flood two-sites       # or: cut-link
+python lab.py flood two-sites
 python lab.py status two-sites
 python lab.py down two-sites
 ```
+
+With `three-sites`, wait about 40 seconds after the flood before you ask for the status: the old primary's lock has to
+expire first. `cut-link` works the same way, but after `up` the primary is in site 1, on the side with the majority, so
+nothing steps down. `demo link-cut` moves it to site 2 first.
 
 ## Tests
 
@@ -87,7 +92,8 @@ make test
 
 - `tests/test_flood.py` floods site 1 in both layouts. In the two-site test it then brings back **one vote and no
   Postgres**, and the replica takes over: the missing vote was the only thing in the way.
-- `tests/test_link_cut.py` cuts the link with the primary on the minority side.
+- `tests/test_link_cut.py` cuts the link with the primary on the minority side. That primary confirms no write on its own,
+  steps down, and the two sites are never seen with a primary each.
 - The three-site test is also the control for the two-site one. Without it, "the replica did not take over" could just
   mean the lab is broken.
 
@@ -96,6 +102,8 @@ make test
 - A production setup. The database has no passwords, and everything runs on one machine.
 - A measurement. The seconds come from Patroni's default timings (`ttl` 30, `loop_wait` 10, `retry_timeout` 10), and
   there is no distance between the sites, so it says nothing about latency.
+- Complete split-brain protection. A primary steps down only while Patroni itself is running. Patroni's answer to a
+  frozen Patroni is a [watchdog](https://patroni.github.io/latest/watchdog.html), which this lab does not set up.
 - A full failover. Your applications also have to find the new primary. That part is not here.
 
 ## Read more

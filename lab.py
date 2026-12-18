@@ -15,6 +15,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -31,23 +32,43 @@ class LabError(RuntimeError):
 
 def docker(*args: str, timeout: float = 600) -> str:
     try:
-        done = subprocess.run(
+        process = subprocess.Popen(
             ["docker", *args],
-            check=False,
-            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=timeout,
-            stdin=subprocess.DEVNULL,
         )
     except FileNotFoundError:
         raise LabError("Docker is not installed, or not on the PATH.") from None
+    try:
+        out, err = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        stop(process)
         raise LabError(f"No answer after {timeout:.0f} s: docker {' '.join(args)}") from None
-    if done.returncode:
-        raise LabError(done.stderr.strip() or done.stdout.strip())
-    return done.stdout.strip()
+    if process.returncode:
+        raise LabError(err.strip() or out.strip())
+    return out.strip()
+
+
+def stop(process: subprocess.Popen) -> None:
+    """On Windows, "docker compose" is a child of docker.exe and outlives it unless told to go."""
+    if sys.platform == "win32":
+        tree = ["taskkill", "/F", "/T", "/PID", str(process.pid)]
+        subprocess.run(tree, capture_output=True, check=False)
+    process.kill()
+    process.communicate()
+
+
+def check_docker() -> None:
+    try:
+        docker("version", timeout=30)
+    except LabError as error:
+        if "not installed" in str(error):
+            raise
+        raise LabError("Docker is not answering. Start Docker and try again.") from None
 
 
 class Lab:
@@ -81,12 +102,6 @@ class Lab:
 
     def up(self) -> None:
         """A clean cluster: pg1 is the primary, pg2 its synchronous standby."""
-        try:
-            docker("version", timeout=30)
-        except LabError as error:
-            if "not installed" in str(error):
-                raise
-            raise LabError("Docker is not answering. Start Docker and try again.") from None
         self.down()
         self.compose("up", "--detach", "--build", "etcd1", "etcd2", "etcd3", "pg1")
         self.wait_until("pg1 to become the primary", lambda: self.is_primary("pg1"), 120)
@@ -96,6 +111,10 @@ class Lab:
 
     def down(self) -> None:
         self.compose("down", "--volumes", "--remove-orphans", "--timeout", "2")
+
+    def ready(self) -> bool:
+        """Two healthy Postgres servers, and a replica on record as safe to promote."""
+        return {"pg1", "pg2"} <= set(self.running()) and self.sync_standby("pg1") != ""
 
     def start(self, service: str) -> None:
         self.compose("start", service)
@@ -110,7 +129,12 @@ class Lab:
         """Every server keeps running, but site 2 is on its own."""
         for service in self.sites()["site2"]:
             container = self.compose("ps", "--quiet", service)
-            docker("network", "disconnect", f"{self.project}_link", container)
+            try:
+                docker("network", "disconnect", f"{self.project}_link", container)
+            except LabError as error:
+                if "is not connected" in str(error):
+                    raise LabError("The link is already cut.") from None
+                raise
 
     def switchover(self, to: str) -> None:
         self.patronictl("pg1", "switchover", "--candidate", to, "--force")
@@ -225,14 +249,18 @@ def demo_link_cut(lab: Lab) -> None:
     print("\nCutting the link between the sites. Every server keeps running.")
     lab.cut_link()
     began = time.monotonic()
-    lab.wait_until("pg2 to step down", lambda: not lab.is_primary("pg2"), HOLD_SECONDS)
-    print(f"pg2 stopped taking writes after {time.monotonic() - began:.0f} s.")
+    with ThreadPoolExecutor() as pool:
+        insert = pool.submit(lab.save, "pg2", "paid in site 2 during the cut")
+        lab.wait_until("pg2 to step down", lambda: not lab.is_primary("pg2"), HOLD_SECONDS)
+        print(f"pg2 stepped down after {time.monotonic() - began:.0f} s.")
+        confirmed = insert.exception() is None
+    print(f"INSERT sent to pg2 right after the cut: {'' if confirmed else 'never '}confirmed.")
     lab.wait_until("pg1 to take over", lambda: lab.is_primary("pg1"), HOLD_SECONDS)
     print(f"pg1 took over after {time.monotonic() - began:.0f} s.")
     lab.wait_until("pg2 to come back", lambda: lab.state("pg2") == "read-only", 120)
     print(f"pg2 came back read-only after {time.monotonic() - began:.0f} s.\n")
     show(lab)
-    try_to_save(lab, "pg2", "paid in site 2 during the cut")
+    try_to_save(lab, "pg2", "paid in site 2 after the cut")
 
 
 def demo(name: str) -> None:
@@ -256,6 +284,7 @@ def main(argv: list[str] | None = None) -> int:
         commands.add_parser(name).add_argument("layout", choices=LAYOUTS)
     args = parser.parse_args(argv)
     try:
+        check_docker()
         if args.command == "demo":
             demo(args.name)
             return 0
@@ -266,9 +295,7 @@ def main(argv: list[str] | None = None) -> int:
             lab.down()
             return 0
         else:
-            ready = set(lab.running())
-            needed = set() if args.command == "status" else {"pg1", "pg2"}
-            if not ready or needed - ready:
+            if not (lab.running() if args.command == "status" else lab.ready()):
                 raise LabError(f"The lab is not ready. Run: python lab.py up {args.layout}")
             if args.command == "flood":
                 lab.flood()
