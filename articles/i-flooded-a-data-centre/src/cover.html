@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html, body { margin: 0; width: 1000px; height: 420px; overflow: hidden; }
+body{background:#0f0e1f;font-family:'Segoe UI',Arial,sans-serif;color:#f4f2ff}*{box-sizing:border-box}.wrap{padding:34px 40px}h2{margin:0 0 6px;font-size:28px;font-weight:800}.lead{color:#b9b3dd;font-size:18px;margin-bottom:22px}body{display:grid;grid-template-columns:1fr 1.05fr;gap:40px;align-items:center;padding:0 48px 60px}h1{font-size:46px;line-height:1.06;margin:0 0 16px;font-weight:800}.l p{font-size:26px;margin:0;color:#ff8c7a;font-weight:700}.m{background:#0a0915;border:1px solid #3b3566;border-radius:12px;padding:22px 24px;font:17px/1.55 'Cascadia Code',Consolas,monospace;white-space:pre;color:#cfcae8}.m span{color:#8fe3b0}.m b{color:#ff8c7a}svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:74px}
+</style></head>
+<body><div class="l"><h1>I flooded a data centre on my laptop</h1><p>Postgres didn't fail over.</p></div><div class="m"><span>$ python lab.py demo two-sites</span>
+Flooding site 1.
+<b>90 s later, pg2 has not taken over.</b>
+
+INSERT on pg2:
+<b>  ERROR:  cannot execute INSERT
+  in a read-only transaction</b></div><svg viewBox="0 0 1000 60" preserveAspectRatio="none"><path d="M0 22q62-24 125 0t125 0t125 0t125 0t125 0t125 0t125 0t125 0V60H0Z" fill="#2f6fb0"/><path d="M0 36q62-20 125 0t125 0t125 0t125 0t125 0t125 0t125 0t125 0V60H0Z" fill="#1d4f86"/></svg></body></html>

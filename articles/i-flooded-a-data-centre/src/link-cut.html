@@ -1,0 +1,9 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html, body { margin: 0; width: 1000px; height: 360px; overflow: hidden; }
+body{background:#0f0e1f;font-family:'Segoe UI',Arial,sans-serif;color:#f4f2ff}*{box-sizing:border-box}.wrap{padding:34px 40px}h2{margin:0 0 6px;font-size:28px;font-weight:800}.lead{color:#b9b3dd;font-size:18px;margin-bottom:22px}
+.ax{position:relative;height:26px;margin:0 13px 22px}.ax:before{content:"";position:absolute;top:11px;left:0;right:0;height:4px;background:#3b3566}.ax u{position:absolute;top:11px;height:4px;left:35.1%;width:26.3%;background:#ffd479}.ax i{position:absolute;z-index:1;width:26px;height:26px;border-radius:50%;margin-left:-13px;background:#a99cff;border:4px solid #0f0e1f}.ax .red{background:#ff8c7a}.ax .green{background:#8fe3b0}
+.c{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.k{background:#17152e;border:1px solid #3b3566;border-radius:12px;padding:14px 16px}.k b{font-size:24px;color:#a99cff}.k h3{margin:4px 0 6px;font-size:18px}.k p{margin:0;font-size:16px;line-height:1.35;color:#cfcae8}.red.k{border-color:#ff8c7a}.red.k b{color:#ff8c7a}.green.k{border-color:#8fe3b0}.green.k b{color:#8fe3b0}
+</style></head>
+<body><div class="wrap"><h2>Nothing broke, and the primary stepped down</h2><div class="lead">The primary, pg2, was in site 2 when the link between the sites was cut.</div><div class="ax"><i class="" style="left:0.0%"></i><i class="red" style="left:35.1%"></i><i class="green" style="left:61.4%"></i><i class="" style="left:100.0%"></i><u></u></div><div class="c"><div class="k "><b>0 s</b><h3>Link cut</h3><p>Every server keeps running.</p></div><div class="k red"><b>20 s</b><h3>pg2 stops taking writes</h3><p>Site 2 sees 1 vote of 3.</p></div><div class="k green"><b>35 s</b><h3>pg1 takes over</h3><p>Site 1 has 2 votes of 3.</p></div><div class="k "><b>57 s</b><h3>pg2 is back</h3><p>Read-only, waiting for the link.</p></div></div></div></body></html>

@@ -1,0 +1,61 @@
+# Two Postgres nodes and three votes. Where etcd2 lives is the only thing
+# the two layouts disagree on: see compose.two-sites.yaml and
+# compose.three-sites.yaml.
+x-postgres: &postgres
+  build: .
+  image: postgres-two-site-failover
+
+x-etcd: &etcd
+  image: gcr.io/etcd-development/etcd:v3.5.37
+
+services:
+  pg1:
+    <<: *postgres
+    environment:
+      PATRONI_NAME: pg1
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg1:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg1:5432
+    networks: [site1, link]
+
+  pg2:
+    <<: *postgres
+    environment:
+      PATRONI_NAME: pg2
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg2:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg2:5432
+    networks: [site2, link]
+
+  etcd1:
+    <<: *etcd
+    environment: &vote
+      ETCD_NAME: etcd1
+      ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+      ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd1:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd1:2380
+      ETCD_INITIAL_CLUSTER: "etcd1=http://etcd1:2380,\
+        etcd2=http://etcd2:2380,etcd3=http://etcd3:2380"
+    networks: [site1, link]
+
+  etcd2:
+    <<: *etcd
+    environment:
+      <<: *vote
+      ETCD_NAME: etcd2
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd2:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd2:2380
+
+  etcd3:
+    <<: *etcd
+    environment:
+      <<: *vote
+      ETCD_NAME: etcd3
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd3:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd3:2380
+    networks: [site2, link]
+
+# Each site has its own network. "link" is the line between the sites.
+networks:
+  site1:
+  site2:
+  link:

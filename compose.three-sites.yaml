@@ -1,0 +1,7 @@
+# Votes: 1 in site 1, 1 in site 2, 1 in site 3. Site 3 stores no data.
+services:
+  etcd2:
+    networks: [site3, link]
+
+networks:
+  site3:

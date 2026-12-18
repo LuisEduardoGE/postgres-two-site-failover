@@ -1,0 +1,4 @@
+# Votes: 2 in site 1, 1 in site 2.
+services:
+  etcd2:
+    networks: [site1, link]

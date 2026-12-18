@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html, body { margin: 0; width: 1000px; height: 640px; overflow: hidden; }
+body{background:#0f0e1f;font-family:'Segoe UI',Arial,sans-serif;color:#f4f2ff}*{box-sizing:border-box}.wrap{padding:34px 40px}h2{margin:0 0 6px;font-size:28px;font-weight:800}.lead{color:#b9b3dd;font-size:18px;margin-bottom:22px}
+.r{display:grid;grid-template-columns:1fr 210px;gap:8px 22px;align-items:stretch;margin-bottom:24px}.t{grid-column:1/-1;font-size:20px;font-weight:700}
+.s{display:flex;gap:14px}.site{flex:1;background:#17152e;border:1px solid #3b3566;border-radius:12px;padding:14px;min-height:178px}.site h3{margin:0 0 10px;font-size:17px}
+.n{font-size:15.5px;padding:7px 10px;border-radius:7px;margin-top:7px;background:#241f47}.pg{background:#3a3272}.new{background:#1f5a40;font-weight:700}.v{background:#0d0c1c;color:#cfcae8}.no{background:none;color:#b9b3dd;padding-left:0}
+.lost{background:#2a1420;border-color:#ff8c7a}.lost h3{color:#ffb3a6}.lost .n{opacity:.5;text-decoration:line-through}
+.o{border-radius:12px;padding:18px;font-size:18px;line-height:1.35;display:flex;flex-direction:column;justify-content:center;gap:8px}.o b{font-size:26px}.bad{background:#2a1420;color:#ffb3a6}.good{background:#13281f;color:#8fe3b0}
+</style></head>
+<body><div class="wrap"><h2>Same flood, same three votes</h2><div class="lead">Only one vote is in a different place.</div>
+<div class="r"><div class="t">Two sites</div><div class="s"><div class="site lost"><h3>Site 1 (flooded)</h3><div class="n pg">Postgres primary</div><div class="n v">etcd: 1 vote</div><div class="n v">etcd: 1 vote</div></div><div class="site "><h3>Site 2</h3><div class="n pg">Postgres replica, read-only</div><div class="n v">etcd: 1 vote</div></div></div><div class="o bad"><b>1 of 3 votes</b>The replica refuses to take over</div></div>
+<div class="r"><div class="t">Three sites</div><div class="s"><div class="site lost"><h3>Site 1 (flooded)</h3><div class="n pg">Postgres primary</div><div class="n v">etcd: 1 vote</div></div><div class="site "><h3>Site 2</h3><div class="n pg new">Postgres, new primary</div><div class="n v">etcd: 1 vote</div></div><div class="site "><h3>Site 3</h3><div class="n v">etcd: 1 vote</div><div class="n no">No database</div></div></div><div class="o good"><b>2 of 3 votes</b>The replica takes over</div></div></div></body></html>
